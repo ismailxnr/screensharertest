@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ekran Paylaşım Uygulaması</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 1200px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .connection-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .connection-info h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .code-display {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 24px;
+            font-weight: bold;
+            color: #764ba2;
+            text-align: center;
+            border: 2px dashed #667eea;
+            margin: 10px 0;
+            letter-spacing: 3px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #764ba2;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .info-text {
+            color: #6c757d;
+            font-size: 14px;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖥️ Ekran Paylaşım</h1>
+
+        <div id="statusMessage" class="status hidden"></div>
+
+        <div class="controls">
+            <div class="button-group">
+                <button id="startSharing" class="btn-primary">Ekranımı Paylaş</button>
+                <button id="stopSharing" class="btn-danger hidden" disabled>Paylaşımı Durdur</button>
+            </div>
+
+            <div id="connectionCode" class="connection-info hidden">
+                <h3>📋 Bağlantı Kodunuz:</h3>
+                <div class="code-display" id="codeDisplay">-----</div>
+                <p class="info-text">Bu kodu izleyiciye gönderin</p>
+            </div>
+
+            <div class="connection-info">
+                <h3>🔗 Bir Ekranı İzle:</h3>
+                <input type="text" id="connectCode" placeholder="Bağlantı kodunu girin">
+                <div class="button-group" style="margin-top: 15px;">
+                    <button id="connectBtn" class="btn-success">Bağlan</button>
+                    <button id="disconnectBtn" class="btn-danger hidden" disabled>Bağlantıyı Kes</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="localVideoContainer" class="video-container hidden">
+            <video id="localVideo" autoplay muted playsinline></video>
+        </div>
+
+        <div id="remoteVideoContainer" class="video-container hidden">
+            <video id="remoteVideo" autoplay playsinline></video>
+        </div>
+    </div>
+
+    <script>
+        // WebRTC yapılandırması
+        const configuration = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        let peerConnection = null;
+        let localStream = null;
+        let connectionCode = null;
+        let isHost = false;
+
+        // DOM elementleri
+        const startSharingBtn = document.getElementById('startSharing');
+        const stopSharingBtn = document.getElementById('stopSharing');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const connectCodeInput = document.getElementById('connectCode');
+        const codeDisplay = document.getElementById('codeDisplay');
+        const connectionCodeDiv = document.getElementById('connectionCode');
+        const localVideo = document.getElementById('localVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+        const localVideoContainer = document.getElementById('localVideoContainer');
+        const remoteVideoContainer = document.getElementById('remoteVideoContainer');
+        const statusMessage = document.getElementById('statusMessage');
+
+        // Durum mesajı göster
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusMessage.className = `status ${type}`;
+            statusMessage.classList.remove('hidden');
+        }
+
+        function hideStatus() {
+            statusMessage.classList.add('hidden');
+        }
+
+        // Rastgele bağlantı kodu oluştur
+        function generateCode() {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+
+        // Ekran paylaşımını başlat
+        async function startScreenSharing() {
+            try {
+                localStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { cursor: 'always' },
+                    audio: false
+                });
+
+                localVideo.srcObject = localStream;
+                localVideoContainer.classList.remove('hidden');
+
+                connectionCode = generateCode();
+                codeDisplay.textContent = connectionCode;
+                connectionCodeDiv.classList.remove('hidden');
+
+                startSharingBtn.classList.add('hidden');
+                stopSharingBtn.classList.remove('hidden');
+                stopSharingBtn.disabled = false;
+
+                isHost = true;
+
+                showStatus('Ekran paylaşımı başladı! Bağlantı kodunuzu paylaşın.', 'success');
+
+                // Ekran paylaşımı durdurulursa
+                localStream.getVideoTracks()[0].onended = () => {
+                    stopScreenSharing();
+                };
+
+                // Bağlantı için bekle
+                waitForConnection();
+
+            } catch (error) {
+                console.error('Ekran paylaşımı hatası:', error);
+                showStatus('Ekran paylaşımı başlatılamadı. Lütfen izinleri kontrol edin.', 'warning');
+            }
+        }
+
+        // Ekran paylaşımını durdur
+        function stopScreenSharing() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+
+            localVideo.srcObject = null;
+            localVideoContainer.classList.add('hidden');
+            connectionCodeDiv.classList.add('hidden');
+
+            startSharingBtn.classList.remove('hidden');
+            stopSharingBtn.classList.add('hidden');
+            stopSharingBtn.disabled = true;
+
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+
+            isHost = false;
+            showStatus('Ekran paylaşımı durduruldu.', 'info');
+        }
+
+        // Bağlantı için bekle (basitleştirilmiş simülasyon)
+        function waitForConnection() {
+            // Gerçek uygulamada burada bir sinyal sunucusu kullanılmalı
+            // Bu versiyon localStorage kullanarak aynı tarayıcıda test için çalışır
+            const checkInterval = setInterval(() => {
+                const connectRequest = localStorage.getItem(`connect_${connectionCode}`);
+                if (connectRequest) {
+                    const offer = JSON.parse(connectRequest);
+                    handleOffer(offer);
+                    localStorage.removeItem(`connect_${connectionCode}`);
+                    clearInterval(checkInterval);
+                }
+            }, 1000);
+        }
+
+        // Teklif oluştur ve gönder
+        async function createOffer() {
+            try {
+                peerConnection = new RTCPeerConnection(configuration);
+
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        const connectionData = {
+                            type: 'offer',
+                            sdp: peerConnection.localDescription,
+                            candidate: event.candidate
+                        };
+                        localStorage.setItem(`connect_${connectCodeInput.value.toUpperCase()}`, JSON.stringify(connectionData));
+                    }
+                };
+
+                peerConnection.ontrack = (event) => {
+                    remoteVideo.srcObject = event.streams[0];
+                    remoteVideoContainer.classList.remove('hidden');
+                    showStatus('Bağlantı kuruldu! Ekranı izliyorsunuz.', 'success');
+                };
+
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+
+                // Cevap için bekle
+                waitForAnswer();
+
+            } catch (error) {
+                console.error('Bağlantı hatası:', error);
+                showStatus('Bağlantı kurulamadı.', 'warning');
+            }
+        }
+
+        // Teklifi işle (host tarafı)
+        async function handleOffer(offerData) {
+            try {
+                peerConnection = new RTCPeerConnection(configuration);
+
+                // Yerel akışı ekle
+                localStream.getTracks().forEach(track => {
+                    peerConnection.addTrack(track, localStream);
+                });
+
+                peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        const answerData = {
+                            type: 'answer',
+                            sdp: peerConnection.localDescription,
+                            candidate: event.candidate
+                        };
+                        localStorage.setItem(`answer_${connectionCode}`, JSON.stringify(answerData));
+                    }
+                };
+
+                await peerConnection.setRemoteDescription(offerData.sdp);
+                if (offerData.candidate) {
+                    await peerConnection.addIceCandidate(offerData.candidate);
+                }
+
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+
+                showStatus('İzleyici bağlandı!', 'success');
+
+            } catch (error) {
+                console.error('Teklif işleme hatası:', error);
+            }
+        }
+
+        // Cevap için bekle
+        function waitForAnswer() {
+            const checkInterval = setInterval(() => {
+                const answerData = localStorage.getItem(`answer_${connectCodeInput.value.toUpperCase()}`);
+                if (answerData) {
+                    const answer = JSON.parse(answerData);
+                    handleAnswer(answer);
+                    localStorage.removeItem(`answer_${connectCodeInput.value.toUpperCase()}`);
+                    clearInterval(checkInterval);
+                }
+            }, 1000);
+        }
+
+        // Cevabı işle
+        async function handleAnswer(answerData) {
+            try {
+                await peerConnection.setRemoteDescription(answerData.sdp);
+                if (answerData.candidate) {
+                    await peerConnection.addIceCandidate(answerData.candidate);
+                }
+            } catch (error) {
+                console.error('Cevap işleme hatası:', error);
+            }
+        }
+
+        // Bağlan
+        async function connect() {
+            const code = connectCodeInput.value.trim().toUpperCase();
+            if (!code) {
+                showStatus('Lütfen bir bağlantı kodu girin.', 'warning');
+                return;
+            }
+
+            showStatus('Bağlanılıyor...', 'info');
+            connectBtn.disabled = true;
+            disconnectBtn.classList.remove('hidden');
+            disconnectBtn.disabled = false;
+
+            await createOffer();
+        }
+
+        // Bağlantıyı kes
+        function disconnect() {
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+
+            remoteVideo.srcObject = null;
+            remoteVideoContainer.classList.add('hidden');
+
+            connectBtn.disabled = false;
+            disconnectBtn.classList.add('hidden');
+            disconnectBtn.disabled = true;
+            connectCodeInput.value = '';
+
+            showStatus('Bağlantı kesildi.', 'info');
+        }
+
+        // Event listeners
+        startSharingBtn.addEventListener('click', startScreenSharing);
+        stopSharingBtn.addEventListener('click', stopScreenSharing);
+        connectBtn.addEventListener('click', connect);
+        disconnectBtn.addEventListener('click', disconnect);
+
+        connectCodeInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                connect();
+            }
+        });
+
+        // Sayfa yüklendiğinde localStorage'ı temizle
+        window.addEventListener('load', () => {
+            Object.keys(localStorage).forEach(key => {
+                if (key.startsWith('connect_') || key.startsWith('answer_')) {
+                    localStorage.removeItem(key);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
