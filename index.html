@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ekran Paylaşım Uygulaması</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -63,7 +64,7 @@
             letter-spacing: 0.5px;
         }
 
-        button:hover {
+        button:hover:not(:disabled) {
             transform: translateY(-2px);
             box-shadow: 0 5px 15px rgba(0,0,0,0.2);
         }
@@ -113,6 +114,7 @@
             border: 2px dashed #667eea;
             margin: 10px 0;
             letter-spacing: 3px;
+            word-break: break-all;
         }
 
         input[type="text"] {
@@ -124,7 +126,6 @@
             font-family: 'Courier New', monospace;
             letter-spacing: 2px;
             text-align: center;
-            text-transform: uppercase;
         }
 
         input[type="text"]:focus {
@@ -173,6 +174,12 @@
             border: 1px solid #ffeaa7;
         }
 
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
         .hidden {
             display: none;
         }
@@ -182,6 +189,21 @@
             font-size: 14px;
             text-align: center;
             margin-top: 10px;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
         @media (max-width: 768px) {
@@ -199,6 +221,10 @@
 
             button {
                 width: 100%;
+            }
+
+            .code-display {
+                font-size: 18px;
             }
         }
     </style>
@@ -241,18 +267,10 @@
     </div>
 
     <script>
-        // WebRTC yapılandırması
-        const configuration = {
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-        };
-
-        let peerConnection = null;
+        let peer = null;
         let localStream = null;
-        let connectionCode = null;
-        let isHost = false;
+        let currentCall = null;
+        let myPeerId = null;
 
         // DOM elementleri
         const startSharingBtn = document.getElementById('startSharing');
@@ -270,7 +288,7 @@
 
         // Durum mesajı göster
         function showStatus(message, type = 'info') {
-            statusMessage.textContent = message;
+            statusMessage.innerHTML = message;
             statusMessage.className = `status ${type}`;
             statusMessage.classList.remove('hidden');
         }
@@ -279,31 +297,73 @@
             statusMessage.classList.add('hidden');
         }
 
-        // Rastgele bağlantı kodu oluştur
-        function generateCode() {
-            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        // Peer bağlantısını başlat
+        function initializePeer() {
+            return new Promise((resolve, reject) => {
+                // PeerJS'in ücretsiz sunucusunu kullan
+                peer = new Peer({
+                    config: {
+                        iceServers: [
+                            { urls: 'stun:stun.l.google.com:19302' },
+                            { urls: 'stun:stun1.l.google.com:19302' },
+                            { urls: 'stun:stun2.l.google.com:19302' }
+                        ]
+                    }
+                });
+
+                peer.on('open', (id) => {
+                    myPeerId = id;
+                    console.log('Peer ID:', id);
+                    resolve(id);
+                });
+
+                peer.on('error', (error) => {
+                    console.error('Peer hatası:', error);
+                    showStatus('Bağlantı hatası: ' + error.type, 'error');
+                    reject(error);
+                });
+
+                // Gelen aramalar için
+                peer.on('call', (call) => {
+                    console.log('Gelen arama...');
+                    if (localStream) {
+                        call.answer(localStream);
+                        currentCall = call;
+                        showStatus('İzleyici bağlandı!', 'success');
+                    }
+                });
+            });
         }
 
         // Ekran paylaşımını başlat
         async function startScreenSharing() {
             try {
+                showStatus('<span class="loading"></span>Başlatılıyor...', 'info');
+
+                // Önce peer bağlantısını başlat
+                if (!peer) {
+                    await initializePeer();
+                }
+
+                // Ekran paylaşımı al
                 localStream = await navigator.mediaDevices.getDisplayMedia({
-                    video: { cursor: 'always' },
+                    video: {
+                        cursor: 'always',
+                        displaySurface: 'monitor'
+                    },
                     audio: false
                 });
 
                 localVideo.srcObject = localStream;
                 localVideoContainer.classList.remove('hidden');
 
-                connectionCode = generateCode();
-                codeDisplay.textContent = connectionCode;
+                // Peer ID'yi göster
+                codeDisplay.textContent = myPeerId;
                 connectionCodeDiv.classList.remove('hidden');
 
                 startSharingBtn.classList.add('hidden');
                 stopSharingBtn.classList.remove('hidden');
                 stopSharingBtn.disabled = false;
-
-                isHost = true;
 
                 showStatus('Ekran paylaşımı başladı! Bağlantı kodunuzu paylaşın.', 'success');
 
@@ -312,12 +372,13 @@
                     stopScreenSharing();
                 };
 
-                // Bağlantı için bekle
-                waitForConnection();
-
             } catch (error) {
                 console.error('Ekran paylaşımı hatası:', error);
-                showStatus('Ekran paylaşımı başlatılamadı. Lütfen izinleri kontrol edin.', 'warning');
+                if (error.name === 'NotAllowedError') {
+                    showStatus('Ekran paylaşımı izni reddedildi.', 'warning');
+                } else {
+                    showStatus('Ekran paylaşımı başlatılamadı: ' + error.message, 'error');
+                }
             }
         }
 
@@ -328,6 +389,11 @@
                 localStream = null;
             }
 
+            if (currentCall) {
+                currentCall.close();
+                currentCall = null;
+            }
+
             localVideo.srcObject = null;
             localVideoContainer.classList.add('hidden');
             connectionCodeDiv.classList.add('hidden');
@@ -336,146 +402,64 @@
             stopSharingBtn.classList.add('hidden');
             stopSharingBtn.disabled = true;
 
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
-            }
-
-            isHost = false;
             showStatus('Ekran paylaşımı durduruldu.', 'info');
         }
 
-        // Bağlantı için bekle (basitleştirilmiş simülasyon)
-        function waitForConnection() {
-            // Gerçek uygulamada burada bir sinyal sunucusu kullanılmalı
-            // Bu versiyon localStorage kullanarak aynı tarayıcıda test için çalışır
-            const checkInterval = setInterval(() => {
-                const connectRequest = localStorage.getItem(`connect_${connectionCode}`);
-                if (connectRequest) {
-                    const offer = JSON.parse(connectRequest);
-                    handleOffer(offer);
-                    localStorage.removeItem(`connect_${connectionCode}`);
-                    clearInterval(checkInterval);
-                }
-            }, 1000);
-        }
-
-        // Teklif oluştur ve gönder
-        async function createOffer() {
-            try {
-                peerConnection = new RTCPeerConnection(configuration);
-
-                peerConnection.onicecandidate = (event) => {
-                    if (event.candidate) {
-                        const connectionData = {
-                            type: 'offer',
-                            sdp: peerConnection.localDescription,
-                            candidate: event.candidate
-                        };
-                        localStorage.setItem(`connect_${connectCodeInput.value.toUpperCase()}`, JSON.stringify(connectionData));
-                    }
-                };
-
-                peerConnection.ontrack = (event) => {
-                    remoteVideo.srcObject = event.streams[0];
-                    remoteVideoContainer.classList.remove('hidden');
-                    showStatus('Bağlantı kuruldu! Ekranı izliyorsunuz.', 'success');
-                };
-
-                const offer = await peerConnection.createOffer();
-                await peerConnection.setLocalDescription(offer);
-
-                // Cevap için bekle
-                waitForAnswer();
-
-            } catch (error) {
-                console.error('Bağlantı hatası:', error);
-                showStatus('Bağlantı kurulamadı.', 'warning');
-            }
-        }
-
-        // Teklifi işle (host tarafı)
-        async function handleOffer(offerData) {
-            try {
-                peerConnection = new RTCPeerConnection(configuration);
-
-                // Yerel akışı ekle
-                localStream.getTracks().forEach(track => {
-                    peerConnection.addTrack(track, localStream);
-                });
-
-                peerConnection.onicecandidate = (event) => {
-                    if (event.candidate) {
-                        const answerData = {
-                            type: 'answer',
-                            sdp: peerConnection.localDescription,
-                            candidate: event.candidate
-                        };
-                        localStorage.setItem(`answer_${connectionCode}`, JSON.stringify(answerData));
-                    }
-                };
-
-                await peerConnection.setRemoteDescription(offerData.sdp);
-                if (offerData.candidate) {
-                    await peerConnection.addIceCandidate(offerData.candidate);
-                }
-
-                const answer = await peerConnection.createAnswer();
-                await peerConnection.setLocalDescription(answer);
-
-                showStatus('İzleyici bağlandı!', 'success');
-
-            } catch (error) {
-                console.error('Teklif işleme hatası:', error);
-            }
-        }
-
-        // Cevap için bekle
-        function waitForAnswer() {
-            const checkInterval = setInterval(() => {
-                const answerData = localStorage.getItem(`answer_${connectCodeInput.value.toUpperCase()}`);
-                if (answerData) {
-                    const answer = JSON.parse(answerData);
-                    handleAnswer(answer);
-                    localStorage.removeItem(`answer_${connectCodeInput.value.toUpperCase()}`);
-                    clearInterval(checkInterval);
-                }
-            }, 1000);
-        }
-
-        // Cevabı işle
-        async function handleAnswer(answerData) {
-            try {
-                await peerConnection.setRemoteDescription(answerData.sdp);
-                if (answerData.candidate) {
-                    await peerConnection.addIceCandidate(answerData.candidate);
-                }
-            } catch (error) {
-                console.error('Cevap işleme hatası:', error);
-            }
-        }
-
-        // Bağlan
+        // Uzak ekrana bağlan
         async function connect() {
-            const code = connectCodeInput.value.trim().toUpperCase();
-            if (!code) {
+            const remotePeerId = connectCodeInput.value.trim();
+            
+            if (!remotePeerId) {
                 showStatus('Lütfen bir bağlantı kodu girin.', 'warning');
                 return;
             }
 
-            showStatus('Bağlanılıyor...', 'info');
-            connectBtn.disabled = true;
-            disconnectBtn.classList.remove('hidden');
-            disconnectBtn.disabled = false;
+            try {
+                showStatus('<span class="loading"></span>Bağlanılıyor...', 'info');
+                connectBtn.disabled = true;
 
-            await createOffer();
+                // Peer bağlantısını başlat
+                if (!peer) {
+                    await initializePeer();
+                }
+
+                // Uzak peer'a ara
+                currentCall = peer.call(remotePeerId, new MediaStream());
+
+                currentCall.on('stream', (remoteStream) => {
+                    console.log('Uzak akış alındı');
+                    remoteVideo.srcObject = remoteStream;
+                    remoteVideoContainer.classList.remove('hidden');
+                    
+                    disconnectBtn.classList.remove('hidden');
+                    disconnectBtn.disabled = false;
+                    
+                    showStatus('Bağlantı kuruldu! Ekranı izliyorsunuz.', 'success');
+                });
+
+                currentCall.on('close', () => {
+                    console.log('Arama kapatıldı');
+                    disconnect();
+                });
+
+                currentCall.on('error', (error) => {
+                    console.error('Arama hatası:', error);
+                    showStatus('Bağlantı hatası: ' + error.message, 'error');
+                    disconnect();
+                });
+
+            } catch (error) {
+                console.error('Bağlantı hatası:', error);
+                showStatus('Bağlantı kurulamadı. Kod doğru mu kontrol edin.', 'error');
+                connectBtn.disabled = false;
+            }
         }
 
         // Bağlantıyı kes
         function disconnect() {
-            if (peerConnection) {
-                peerConnection.close();
-                peerConnection = null;
+            if (currentCall) {
+                currentCall.close();
+                currentCall = null;
             }
 
             remoteVideo.srcObject = null;
@@ -501,15 +485,18 @@
             }
         });
 
-        // Sayfa yüklendiğinde localStorage'ı temizle
-        window.addEventListener('load', () => {
-            Object.keys(localStorage).forEach(key => {
-                if (key.startsWith('connect_') || key.startsWith('answer_')) {
-                    localStorage.removeItem(key);
-                }
-            });
+        // Sayfa kapatılırken temizlik
+        window.addEventListener('beforeunload', () => {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+            if (peer) {
+                peer.destroy();
+            }
         });
+
+        // Başlangıçta peer'ı hazırla (opsiyonel - daha hızlı bağlantı için)
+        // initializePeer().catch(console.error);
     </script>
 </body>
-
 </html>
