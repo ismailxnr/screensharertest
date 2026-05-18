@@ -1,0 +1,85 @@
+You are a senior software architect. Analyze the entire MultiContainerWebUI codebase and produce a comprehensive technical architecture document in English. The document will be used to generate C4 architecture diagrams and a formal academic report.
+
+Cover ALL of the following in detail:
+
+## 1. System Context
+- What the system does (purpose, domain)
+- External actors (users, GPU hardware, HuggingFace Hub, filesystem)
+- System boundaries
+
+## 2. Container Architecture (C4 Level 2)
+For each container/service, document:
+- Container name, technology, port
+- Responsibility
+- What it exposes (API endpoints with method, path, request body, response body)
+- What it depends on (other containers, volumes, env vars)
+- GPU usage: yes/no, how
+
+## 3. Component Architecture (C4 Level 3)
+For each container, document internal components:
+- Class names, function names
+- What each class/function does
+- How components interact with each other within the same container
+
+### web_app (port 8000):
+- app.py: every endpoint, request/response schema, SSE event types and payload structure
+- model_wrappers.py: class hierarchy, every method, HTTP calls it makes (exact URL, body)
+- custom_models.json and families.json: schema and how they are loaded/used
+
+### docker/qwen/server.py (port 8001):
+- Every endpoint (path, method, request body, response body)
+- Model loading logic (AutoProcessor, AutoModelForImageTextToText, BitsAndBytes config, LoRA detection logic)
+- Inference pipeline (exact prompt template, tokenization, generation params, post-processing)
+- LoRA loading path vs base model path
+
+### docker/rsllava/server.py (port 8002):
+- Every endpoint
+- Model type detection logic (LLaVA-1.5 vs LLaVA-Next vs LoRA)
+- _load_lora_remap_v15() function: exact weight key mapping table
+- Inference pipeline per model type (prompt templates, processor calls, generation params)
+
+### docker/generic/server.py (port 8003):
+- Every endpoint
+- All loading strategies (pipeline, causal_lm, blip2, internvl): classes used, config
+- ensure_requirements() dynamic pip install logic
+- InternVL preprocessing pipeline
+
+### Frontend (static/):
+- File structure
+- Every UI component and its responsibility
+- SSE consumption logic (event types handled, how UI updates per event)
+- LocalStorage schema for history
+- API calls made (exact endpoint, method, payload)
+
+## 4. Data Flow (C4 Level 4 / Sequence)
+Document the EXACT data flow for the primary use case: image captioning comparison.
+Include:
+- Every HTTP request/response with payload structure
+- SSE event sequence (event name, data fields, timing)
+- Image encoding pipeline (PIL → base64 → JSON → PIL)
+- Model load → inference → unload cycle with timing characteristics
+- How results flow back to browser and are rendered
+
+## 5. Deployment Architecture
+- Docker Compose service definitions (image, ports, volumes, environment, depends_on, GPU device requests)
+- Network topology (which services are on same Docker network, how DNS resolution works)
+- Volume mounts (source → target, purpose)
+- Environment variables and their defaults
+- Alternative: start.sh/stop.sh non-Docker deployment (venv paths, PID management, log files)
+
+## 6. Technology Stack
+For every technology: name, version, why it is used, which component uses it.
+
+## 7. Configuration Schema
+- Exact JSON schema for custom_models.json (all fields, types, constraints)
+- Exact JSON schema for families.json (all fields, types)
+- How a new model is registered end-to-end (JSON → API → runtime)
+
+## 8. Error Handling & Edge Cases
+- VRAM overflow prevention strategy
+- Timeout configuration (httpx 3600s — why)
+- Fallback chain for quantization (4-bit → fp16 → fp32)
+- LoRA detection logic (adapter_config.json presence check)
+- SSE error event structure
+
+Format the output as a structured Markdown document with clear headings. Be exhaustive — include every class name, method name, endpoint path, JSON field name, and parameter name you find in the code. Do not summarize; document completely.
